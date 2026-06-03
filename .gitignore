@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Runtime outputs and private data
+logs/
+outputs/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local videos / datasets / model weights
+Video_Datasets/
+data/*.mp4
+data/*.avi
+data/*.mov
+data/*.mkv
+models/*.pt
+models/*.onnx
+models/*.engine
+
+# Keep placeholder folders
+!data/.gitkeep
+!models/.gitkeep
+!outputs/.gitkeep

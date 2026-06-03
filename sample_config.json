@@ -1,0 +1,26 @@
+{
+  "video_source": "data/sample.mp4",
+  "model_path": "models/yolov8n.pt",
+  "database_path": "outputs/lobbylens.db",
+  "output_dir": "outputs",
+  "frame_skip": 3,
+  "confidence_threshold": 0.35,
+  "embedding_similarity_threshold": 0.45,
+  "iou_similarity_threshold": 0.3,
+  "target_classes": ["person"],
+  "resize_width": 640,
+  "resize_height": 360,
+  "display": false,
+  "save_output": false,
+  "save_crops": false,
+  "privacy_mode": true,
+  "blur_saved_faces": true,
+  "log_cooldown_seconds": 5,
+  "use_face_embeddings": true,
+  "use_histogram_fallback": true,
+  "entry_line": {
+    "enabled": false,
+    "orientation": "horizontal",
+    "position": 0.55
+  }
+}
