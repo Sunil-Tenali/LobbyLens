@@ -80,10 +80,10 @@ class VisitorDetector:
 
         return detections
 
-    # Backward-compatible alias for older code.
+   
     def detect_faces(self, frame):
         return [det.bbox for det in self.detect_people(frame)]
 
 
-# Backward-compatible class name for the original project.
+
 FaceDetector = VisitorDetector

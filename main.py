@@ -114,7 +114,9 @@ def main() -> int:
 
     print("[INFO] LobbyLens started")
     print(f"[INFO] Video: {video_path}")
-    print(f"[INFO] Loaded {len(known_visitors)} known visitors from database")
+    print(f"[INFO] Loaded {len(known_visitors)} known face visitors from database")
+    if len(known_visitors) == 0:
+        print("[INFO] Starting with fresh database (no known visitors yet)")
 
     start_time = time.time()
     frame_id = 0
@@ -169,6 +171,8 @@ def main() -> int:
                     break
 
             processed_frames += 1
+            if processed_frames % 100 == 0:
+                print(f"[INFO] Progress: {processed_frames} frames processed, {len(tracker.tracks)} unique visitors tracked")
 
     finally:
         elapsed = time.time() - start_time

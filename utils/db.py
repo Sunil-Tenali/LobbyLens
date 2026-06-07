@@ -31,6 +31,9 @@ class VisitorDatabase:
                 last_seen TEXT,
                 total_sightings INTEGER DEFAULT 0,
                 avg_embedding TEXT,
+                embedding_type TEXT DEFAULT 'unknown',
+                embedding_model TEXT DEFAULT 'unknown',
+                embedding_dim INTEGER DEFAULT 0,
                 exemplar_image_path TEXT
             )
             """
@@ -105,37 +108,77 @@ class VisitorDatabase:
         self.conn.commit()
 
     def load_known_visitors(self) -> dict[str, np.ndarray]:
+        """Load known face visitors from database.
+        
+        Only loads face embeddings (buffalo_l model, 512-dim).
+        Histogram embeddings are temporary session tracks and not persisted.
+        """
         cur = self.conn.cursor()
-        rows = cur.execute("SELECT visitor_id, avg_embedding FROM visitors WHERE avg_embedding IS NOT NULL").fetchall()
+        rows = cur.execute(
+            "SELECT visitor_id, avg_embedding, embedding_dim FROM visitors "
+            "WHERE avg_embedding IS NOT NULL AND embedding_model='buffalo_l' AND embedding_dim=512"
+        ).fetchall()
+        
         visitors: dict[str, np.ndarray] = {}
         for row in rows:
             try:
                 vector = np.array(json.loads(row["avg_embedding"]), dtype="float32")
+                # Validate dimension is exactly 512
+                if len(vector) != 512:
+                    continue
                 norm = np.linalg.norm(vector)
                 if norm > 0:
                     visitors[row["visitor_id"]] = vector / norm
             except Exception:
                 continue
+        
         return visitors
 
     def upsert_visitor(self, visitor: dict[str, Any], exemplar_image_path: str | None = None) -> None:
+        """Save visitor to database. Only saves face embeddings for persistent identity.
+        
+        Histogram-only tracks are not saved (remain temporary session tracks).
+        """
+        # Only save if we have a face embedding
+        face_embedding = visitor.get("face_embedding")
+        embedding_type = visitor.get("embedding_type")
+        embedding_model = visitor.get("embedding_model")
+        embedding_dim = visitor.get("embedding_dim", 0)
+        
+        # Skip histogram-only tracks (not for persistent identity)
+        if embedding_type == "histogram" or face_embedding is None:
+            return
+        
         visitor_id = visitor["visitor_id"]
         now = datetime.now().isoformat(timespec="seconds")
-        embedding = visitor.get("embedding")
-        embedding_json = json.dumps(embedding.tolist()) if embedding is not None else None
+        embedding_json = json.dumps(face_embedding.tolist()) if face_embedding is not None else None
 
         self.conn.execute(
             """
             INSERT INTO visitors (
-                visitor_id, first_seen, last_seen, total_sightings, avg_embedding, exemplar_image_path
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                visitor_id, first_seen, last_seen, total_sightings, avg_embedding,
+                embedding_type, embedding_model, embedding_dim, exemplar_image_path
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(visitor_id) DO UPDATE SET
                 last_seen=excluded.last_seen,
                 total_sightings=visitors.total_sightings + 1,
                 avg_embedding=COALESCE(excluded.avg_embedding, visitors.avg_embedding),
+                embedding_type=COALESCE(excluded.embedding_type, visitors.embedding_type),
+                embedding_model=COALESCE(excluded.embedding_model, visitors.embedding_model),
+                embedding_dim=COALESCE(excluded.embedding_dim, visitors.embedding_dim),
                 exemplar_image_path=COALESCE(visitors.exemplar_image_path, excluded.exemplar_image_path)
             """,
-            (visitor_id, now, now, 1, embedding_json, exemplar_image_path),
+            (
+                visitor_id,
+                now,
+                now,
+                1,
+                embedding_json,
+                embedding_type,
+                embedding_model,
+                embedding_dim,
+                exemplar_image_path,
+            ),
         )
         self.conn.commit()
 

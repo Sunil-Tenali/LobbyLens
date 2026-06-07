@@ -3,7 +3,7 @@
 InsightFace works best on aligned face crops. Because LobbyLens uses YOLO person
 detection by default, not every person crop will contain a clear face. This
 module attempts face embeddings first and can optionally fall back to a simple
-color-histogram appearance embedding for demo tracking.
+color-histogram appearance embedding for tracking.
 """
 
 from __future__ import annotations
@@ -27,7 +27,10 @@ class VisitorEmbedding:
     embedding: np.ndarray
     bbox: tuple[int, int, int, int]
     confidence: float
-    source: str
+    source: str  # "face" or "histogram" (legacy compatibility)
+    embedding_type: str = "unknown"  # "face" | "histogram"
+    model_name: str = "unknown"  # "buffalo_l" | "hsv_histogram"
+    embedding_dim: int = 0  # 512 or 256
 
 
 def _safe_normalize(vector: np.ndarray) -> Optional[np.ndarray]:
@@ -63,6 +66,7 @@ class VisitorRecognizer:
         return crop
 
     def _face_embedding(self, crop) -> Optional[np.ndarray]:
+        """Extract face embedding using InsightFace buffalo_l model (512-dim)."""
         if self.face_model is None:
             return None
         try:
@@ -78,6 +82,7 @@ class VisitorRecognizer:
         best_face = max(faces, key=lambda face: getattr(face, "det_score", 0.0))
         if getattr(best_face, "det_score", 0.0) < 0.4:
             return None
+        
         return _safe_normalize(best_face.embedding)
 
     def _histogram_embedding(self, crop) -> Optional[np.ndarray]:
@@ -85,12 +90,14 @@ class VisitorRecognizer:
 
         This is not a substitute for real person re-identification. It helps keep
         IDs stable in simple videos when a face embedding cannot be extracted.
+        Returns 256-dimensional HSV histogram (8×8×4 bins).
         """
         try:
             resized = cv2.resize(crop, (64, 128))
             hsv = cv2.cvtColor(resized, cv2.COLOR_BGR2HSV)
             hist = cv2.calcHist([hsv], [0, 1, 2], None, [8, 8, 4], [0, 180, 0, 256, 0, 256])
-            return _safe_normalize(hist.flatten())
+            hist_256d = hist.flatten()
+            return _safe_normalize(hist_256d)
         except Exception:
             return None
 
@@ -103,12 +110,18 @@ class VisitorRecognizer:
             if crop is None:
                 continue
 
+            # Try face embedding first
             embedding = self._face_embedding(crop)
-            source = "face"
+            embedding_type = "face"
+            model_name = "buffalo_l"
+            embedding_dim = 512
 
+            # Fall back to histogram if face fails
             if embedding is None and self.use_histogram_fallback:
                 embedding = self._histogram_embedding(crop)
-                source = "histogram"
+                embedding_type = "histogram"
+                model_name = "hsv_histogram"
+                embedding_dim = 256
 
             if embedding is None:
                 continue
@@ -118,12 +131,15 @@ class VisitorRecognizer:
                     embedding=embedding,
                     bbox=detection.bbox,
                     confidence=detection.confidence,
-                    source=source,
+                    source=embedding_type,  # Legacy compatibility
+                    embedding_type=embedding_type,
+                    model_name=model_name,
+                    embedding_dim=len(embedding),  # Validate actual dimension
                 )
             )
 
         return embeddings
 
 
-# Backward-compatible class name for the original project.
+
 FaceRecognizer = VisitorRecognizer
