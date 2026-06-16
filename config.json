@@ -6,7 +6,7 @@
   "frame_skip": 3,
   "confidence_threshold": 0.35,
   "face_similarity_threshold": 0.45,
-  "histogram_similarity_threshold": 0.40,
+  "histogram_similarity_threshold": 0.75,
   "iou_similarity_threshold": 0.3,
   "target_classes": ["person"],
   "resize_width": 640,
