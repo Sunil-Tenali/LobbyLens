@@ -12,7 +12,7 @@ venv/
 .DS_Store
 .vscode/
 .idea/
-docs/
+/docs/
 
 # Runtime outputs and private data
 logs/
